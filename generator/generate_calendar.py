@@ -348,7 +348,11 @@ def stable_uid(item):
     return f"{digest}@spanish-vocabulary-calendar"
 
 def render_ics(schedule):
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    generated = datetime.now(timezone.utc)
+    stamp = generated.strftime("%Y%m%dT%H%M%SZ")
+    # Some calendar clients cache subscribed events aggressively. SEQUENCE and
+    # LAST-MODIFIED make content changes (especially DESCRIPTION/notes) explicit.
+    sequence = int(generated.timestamp())
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
@@ -357,6 +361,8 @@ def render_ics(schedule):
         "METHOD:PUBLISH",
         f"X-WR-CALNAME:{CALENDAR_NAME}",
         "X-WR-TIMEZONE:Europe/Madrid",
+        "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
+        "X-PUBLISHED-TTL:PT6H",
         "BEGIN:VTIMEZONE",
         "TZID:Europe/Madrid",
         "X-LIC-LOCATION:Europe/Madrid",
@@ -382,6 +388,8 @@ def render_ics(schedule):
             "BEGIN:VEVENT",
             f"UID:{stable_uid(item)}",
             f"DTSTAMP:{stamp}",
+            f"LAST-MODIFIED:{stamp}",
+            f"SEQUENCE:{sequence}",
             f"DTSTART;TZID=Europe/Madrid:{item['start'].strftime('%Y%m%dT%H%M%S')}",
             f"DTEND;TZID=Europe/Madrid:{item['end'].strftime('%Y%m%dT%H%M%S')}",
             f"SUMMARY:{ics_escape(event_summary(item))}",
@@ -402,12 +410,24 @@ def main():
     site = Path("site")
     site.mkdir(parents=True, exist_ok=True)
     output = site / "spanish-vocabulary.ics"
-    output.write_bytes(render_ics(schedule).encode("utf-8"))
+    ics = render_ics(schedule)
+
+    # Guard against publishing an event feed with missing Notes/Description.
+    event_count = ics.count("BEGIN:VEVENT")
+    description_count = ics.count("\r\nDESCRIPTION:")
+    if event_count != description_count:
+        raise RuntimeError(
+            f"Calendar validation failed: {event_count} events but "
+            f"{description_count} DESCRIPTION fields."
+        )
+
+    output.write_bytes(ics.encode("utf-8"))
 
     metadata = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "vocabulary_entries": len(cards),
         "calendar_events": len(schedule),
+        "events_with_description": description_count,
         "days": DAYS,
         "timezone": "Europe/Madrid",
     }
