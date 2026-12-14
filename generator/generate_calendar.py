@@ -113,6 +113,7 @@ def cards_from_pages(pages):
             "page_id": page["id"],
             "spanish": spanish,
             "english": property_value(props.get("English")) or "",
+            "article": property_value(props.get("Dictionary Article")) or "",
             "examples": property_value(props.get("Examples")) or "",
             "forms": property_value(props.get("Conjugation / Forms")) or "",
             "notes": property_value(props.get("Usage Notes")) or "",
@@ -248,17 +249,11 @@ def compact(text, limit):
 
 def event_summary(item):
     card = item["card"]
-    es = compact(card["spanish"], 42)
-    en = compact(card["english"], 34)
-    stage = item["stage"]
-
-    if stage == "new":
-        return compact(f"{es} — {en}" if en else es, 78)
-    if stage == "learning":
-        return compact(f"{es} — ?", 78)
-    if en:
-        return compact(f"{en} → ?", 78)
-    return compact(f"{es} — ?", 78)
+    es = " ".join(card["spanish"].split())
+    en = " ".join(card["english"].split())
+    if not en:
+        raise RuntimeError(f"Missing English translation for {es!r}")
+    return f"{es} — {en}"
 
 def split_learning_text(value):
     """Split multiline or pipe-separated Notion learning text into clean items."""
@@ -273,6 +268,9 @@ def split_learning_text(value):
 
 def event_description(item):
     card = item["card"]
+    heading = event_summary(item)
+    if card.get("article", "").strip():
+        return heading + "\n\n" + card["article"].strip()
     examples = split_learning_text(card["examples"])
     forms = split_learning_text(card["forms"])
     notes = split_learning_text(card["notes"])
@@ -314,7 +312,7 @@ def event_description(item):
         else:
             lines.append(card["spanish"])
 
-    return "\n".join(lines)
+    return heading + "\n\n" + "\n".join(lines)
 
 def ics_escape(value):
     return (
@@ -428,6 +426,9 @@ def main():
         "vocabulary_entries": len(cards),
         "calendar_events": len(schedule),
         "events_with_description": description_count,
+        "dictionary_articles": sum(bool(c["article"].strip()) for c in cards),
+        "events_with_dictionary_articles": sum(bool(i["card"]["article"].strip()) for i in schedule),
+        "retention_distribution": {s: sum(stage_for(c, datetime.now(TZ).date())[0] == s for c in cards) for s in STAGE_SHARES},
         "days": DAYS,
         "timezone": "Europe/Madrid",
     }

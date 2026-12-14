@@ -14,12 +14,12 @@ New entries are included automatically. Tick **Exclude from Calendar** to omit a
 
 ## Retention levels
 
-The Notion **Retention** dropdown directly controls calendar frequency and presentation.
+The Notion **Retention** dropdown controls calendar frequency only. Every event title shows the full Spanish term and English translation at every level.
 
-- **New** — 55% weight — `Spanish — English`
-- **Learning** — 30% weight — `Spanish — ?`
-- **Familiar** — 12% weight — `English → ?`
-- **Mastered** — 3% weight — `English → ?`, occasional maintenance
+- **New** — 55% weight
+- **Learning** — 30% weight
+- **Familiar** — 12% weight
+- **Mastered** — 3% weight, occasional maintenance
 
 Weights are normalized across the levels that currently contain cards. For example, if there are no Mastered cards, its capacity is redistributed automatically.
 
@@ -69,11 +69,8 @@ The Notion token is never stored in repository files.
 
 ## Calendar note content
 
-Calendar descriptions are intentionally learning-focused. They do not repeat retention stage, categories, source metadata, or card type.
+The Notion **Dictionary Article** rich-text property is the primary event description. Every event starts with the Spanish headword and English translation, then the article: Spanish definitions and senses, grammar/usage, collocations, original contextual examples, and useful conjugations where relevant. Examples include everyday speech, professional or subject-specific usage, and original narrative-style writing; they are not quotations from published literature.
 
-For vocabulary entries, the Notion **Examples** field should contain 3–4 examples separated by line breaks:
-1. natural everyday/spoken usage,
-2. a richer narrative or literary-style context,
-3. a formal, professional, domain-specific, or idiomatic context when useful.
+The initial migration files in `migration/` are a one-time seed for the 203 original cards, not a second live vocabulary database. The migration fills only empty Dictionary Article fields for exact matching existing card IDs/headwords and never modifies Retention or other properties. It runs only for an explicitly marked push. Normal scheduled and manual calendar generation reads Notion without modifying it.
 
-For verbs, **Conjugation / Forms** should contain only useful active forms (for example present, preterite, subjunctive and imperative when relevant), followed by contextual examples in the calendar description.
+For new vocabulary, populate Dictionary Article directly in Notion. If absent, the generator falls back to the existing Examples, Conjugation / Forms, and Usage Notes. Missing English translations block publication rather than generate an incomplete bilingual feed.
